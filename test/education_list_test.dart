@@ -6,16 +6,21 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_detail_screen.dart';
 import 'package:myportofolio_mobile/screens/education_list_screen.dart';
-import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:provider/provider.dart';
 
 import 'test_helpers.dart';
 
-Widget _listScreen([MockClientHandler handler = fakeBackend]) =>
-    Provider<ApiClient>.value(
-      value: fakeApiClient(handler),
-      child: const MaterialApp(home: EducationListScreen()),
-    );
+Widget _listScreen([MockClientHandler handler = fakeBackend]) {
+  final api = fakeApiClient(handler);
+  return MultiProvider(
+    providers: [
+      Provider.value(value: api),
+      ChangeNotifierProvider(create: (_) => AuthState(api)),
+    ],
+    child: const MaterialApp(home: EducationListScreen()),
+  );
+}
 
 void main() {
   testWidgets('shows a spinner, then the entries, and opens the detail', (
@@ -70,5 +75,27 @@ void main() {
 
     expect(find.text('Universitas Indonesia'), findsOneWidget);
     expect(calls, 2);
+  });
+
+  testWidgets('home card and drawer both open the list', (tester) async {
+    await tester.pumpWidget(testApp());
+
+    await tester.tap(find.text('View Education'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EducationListScreen), findsOneWidget);
+    expect(find.text('Universitas Indonesia'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    final tile = tester.widget<ListTile>(
+      find.ancestor(
+        of: find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('View Education'),
+        ),
+        matching: find.byType(ListTile),
+      ),
+    );
+    expect(tile.selected, isTrue);
   });
 }

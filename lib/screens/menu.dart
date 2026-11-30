@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
@@ -37,7 +38,12 @@ class MyHomePage extends StatelessWidget {
       requiresLogin: true,
     ),
     ItemHomepage("View Skills", Icons.code, AppColors.purple),
-    ItemHomepage("View Education", Icons.school, AppColors.green),
+    ItemHomepage(
+      "View Education",
+      Icons.school,
+      AppColors.green,
+      page: (_) => const EducationListScreen(),
+    ),
     ItemHomepage(
       "Add Education",
       Icons.history_edu,

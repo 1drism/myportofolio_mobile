@@ -5,6 +5,7 @@ import 'package:myportofolio_mobile/screens/education_detail_screen.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart'
     show techStackStyle;
 import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:myportofolio_mobile/widgets/state_views.dart';
 import 'package:provider/provider.dart';
 
@@ -40,6 +41,7 @@ class _EducationListScreenState extends State<EducationListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Education')),
+      drawer: const LeftDrawer(current: DrawerDestination.viewEducation),
       body: FutureBuilder<List<Education>>(
         future: _educationFuture,
         builder: (context, snapshot) {
