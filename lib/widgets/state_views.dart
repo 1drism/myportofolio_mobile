@@ -36,6 +36,8 @@ class ErrorStateView extends StatelessWidget {
             Text(
               '$error',
               textAlign: TextAlign.center,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
             ),
             const SizedBox(height: 12),

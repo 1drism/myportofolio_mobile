@@ -77,6 +77,20 @@ void main() {
     expect(calls, 2);
   });
 
+  testWidgets('a very long server error stays on screen with Retry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final html = '<html>${'<div>traceback line</div>' * 300}</html>';
+    await tester.pumpWidget(_listScreen((_) async => http.Response(html, 500)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Retry').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('home card and drawer both open the list', (tester) async {
     await tester.pumpWidget(testApp());
 
