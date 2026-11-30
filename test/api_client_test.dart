@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myportofolio_mobile/models/education.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 
@@ -90,5 +91,101 @@ void main() {
     final token = await client.obtainToken('user', 'pass');
     expect(token, 'abc123');
     await client.logout(token: token);
+  });
+
+  group('education', () {
+    const educationJson = {
+      'id': 'edu-1',
+      'institution': 'Universitas Indonesia',
+      'faculty_or_major': 'Computer Science',
+      'degree': 'Bachelor',
+      'started_at': '2025-08-18',
+      'ended_at': null,
+      'description': '',
+      'is_ongoing': true,
+      'star_count': 0,
+      'is_starred': false,
+      'starred_by_names': '',
+    };
+
+    test('getEducation parses the public list', () async {
+      final client = ApiClient(
+        baseUrl: _baseUrl,
+        client: MockClient((request) async {
+          expect(request.method, 'GET');
+          expect(request.url.toString(), '$_baseUrl/api/v1/education/');
+          expect(request.headers.containsKey('Authorization'), isFalse);
+          return http.Response(jsonEncode([educationJson]), 200);
+        }),
+      );
+
+      final entries = await client.getEducation();
+
+      expect(entries.single.institution, 'Universitas Indonesia');
+      expect(entries.single.isOngoing, isTrue);
+    });
+
+    test('getEducation throws ApiException on non-2xx', () {
+      final client = ApiClient(
+        baseUrl: _baseUrl,
+        client: MockClient((_) async => http.Response('Not Found', 404)),
+      );
+
+      expect(
+        client.getEducation(),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 404)),
+      );
+    });
+
+    test('createEducation sends token, no id, and date-only strings', () async {
+      late http.Request sent;
+      final client = ApiClient(
+        baseUrl: _baseUrl,
+        client: MockClient((request) async {
+          sent = request;
+          return http.Response(jsonEncode(educationJson), 201);
+        }),
+      );
+
+      final created = await client.createEducation(
+        Education(
+          institution: 'Universitas Indonesia',
+          facultyOrMajor: 'Computer Science',
+          degree: 'Bachelor',
+          startedAt: DateTime(2025, 8, 18),
+          endedAt: DateTime(2029, 7, 1),
+        ),
+        token: 'abc123',
+      );
+
+      expect(sent.method, 'POST');
+      expect(sent.url.path, '/api/v1/education/');
+      expect(sent.headers['Authorization'], 'Token abc123');
+      final body = jsonDecode(sent.body) as Map<String, dynamic>;
+      expect(body.containsKey('id'), isFalse);
+      expect(body['started_at'], '2025-08-18');
+      expect(body['ended_at'], '2029-07-01');
+      expect(created.id, 'edu-1');
+    });
+
+    test('createEducation throws ApiException on 401', () {
+      final client = ApiClient(
+        baseUrl: _baseUrl,
+        client: MockClient((_) async => http.Response('Invalid token.', 401)),
+      );
+
+      expect(
+        client.createEducation(
+          Education(
+            institution: 'UI',
+            facultyOrMajor: 'CS',
+            degree: 'Bachelor',
+            startedAt: DateTime(2025, 8, 18),
+          ),
+          token: 'stale',
+        ),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
+      );
+    });
   });
 }
