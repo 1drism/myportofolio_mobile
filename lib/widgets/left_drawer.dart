@@ -22,6 +22,9 @@ enum DrawerDestination {
   final String label;
   final IconData icon;
 
+  /// Forms that write to the API need a logged-in user.
+  bool get requiresLogin => this == addProject || this == addEducation;
+
   /// Page to open; null for Home, which pops back to the root instead.
   Widget? get page => switch (this) {
     home => null,
@@ -40,12 +43,12 @@ class LeftDrawer extends StatelessWidget {
 
   /// Home pops back to the root page; other pages are pushed from Home and
   /// replace each other elsewhere, so Back always leads to Home.
-  /// Add Project asks for login first; login opens on top of the drawer.
+  /// Forms ask for login first; login opens on top of the drawer.
   Future<void> _open(
     BuildContext context,
     DrawerDestination destination,
   ) async {
-    if (destination == DrawerDestination.addProject && destination != current) {
+    if (destination.requiresLogin && destination != current) {
       if (!await ensureLoggedIn(context)) return;
       if (!context.mounted) return;
     }

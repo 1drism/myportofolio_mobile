@@ -1,6 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/widgets/date_form_field.dart';
 
@@ -9,17 +15,20 @@ import 'test_helpers.dart';
 const _phone = Size(360, 640);
 const _desktop = Size(1280, 800);
 
-/// Pumps the app at [size] with an optional on-screen keyboard height.
+/// Pumps the app logged in unless [loggedIn] is false; the form needs login.
 Future<void> _pumpApp(
   WidgetTester tester, {
   Size size = _phone,
   double keyboard = 0,
+  bool loggedIn = true,
+  MockClientHandler handler = fakeBackend,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(testApp());
+  await tester.pumpWidget(testApp(handler));
+  if (loggedIn) await logIn(tester);
 }
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
@@ -98,7 +107,6 @@ void main() {
       tester,
     ) async {
       await _pumpApp(tester);
-      await logIn(tester);
       await _openFromCard(tester);
       await _openFromDrawer(tester, 'Add Project');
       await _openFromDrawer(tester, 'Add Education');
@@ -282,5 +290,106 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('api', () {
+    Future<void> fillValidForm(WidgetTester tester) async {
+      await tester.enterText(_textField(0), 'Universitas Indonesia');
+      await tester.enterText(_textField(1), 'Computer Science');
+      await tester.enterText(_textField(2), 'Bachelor');
+      await _pickDay(tester, 0, '15');
+    }
+
+    testWidgets('logged out, Add Education opens the login screen first', (
+      tester,
+    ) async {
+      await _pumpApp(tester, loggedIn: false);
+      await _openFromCard(tester);
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(EducationFormPage), findsNothing);
+    });
+
+    testWidgets('valid Save posts with the token and the list shows it', (
+      tester,
+    ) async {
+      http.Request? posted;
+      Map<String, dynamic>? saved;
+      await _pumpApp(
+        tester,
+        handler: (request) async {
+          if (request.url.path == '/api/v1/education/') {
+            if (request.method == 'POST') {
+              posted = request;
+              saved = {
+                ...sampleEducationJson,
+                ...jsonDecode(request.body) as Map<String, dynamic>,
+                'id': 'new-id',
+              };
+              return http.Response(jsonEncode(saved), 201);
+            }
+            return http.Response(jsonEncode([?saved]), 200);
+          }
+          return fakeBackend(request);
+        },
+      );
+      await _openFromCard(tester);
+      await fillValidForm(tester);
+      await _save(tester);
+
+      expect(posted!.headers['Authorization'], 'Token $testToken');
+      final body = jsonDecode(posted!.body) as Map<String, dynamic>;
+      expect(body.containsKey('id'), isFalse);
+      expect(body['started_at'], matches(RegExp(r'^\d{4}-\d{2}-15$')));
+      expect(body['ended_at'], isNull);
+      expect(find.text('Education saved!'), findsOneWidget);
+
+      await tester.tap(find.text('View Education'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EducationListScreen), findsOneWidget);
+      expect(find.text('Universitas Indonesia'), findsOneWidget);
+    });
+
+    testWidgets('a 401 logs out and asks for login again', (tester) async {
+      await _pumpApp(
+        tester,
+        handler: (request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/v1/education/') {
+            return http.Response('{"detail": "Invalid token."}', 401);
+          }
+          return fakeBackend(request);
+        },
+      );
+      await _openFromCard(tester);
+      await fillValidForm(tester);
+      await _save(tester);
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        find.text('Your session has expired. Please log in again.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('other API errors show a SnackBar', (tester) async {
+      await _pumpApp(
+        tester,
+        handler: (request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/v1/education/') {
+            return http.Response('{"degree": ["Too long."]}', 400);
+          }
+          return fakeBackend(request);
+        },
+      );
+      await _openFromCard(tester);
+      await fillValidForm(tester);
+      await _save(tester);
+
+      expect(find.text('Failed to save education (400).'), findsOneWidget);
+      expect(find.byType(EducationFormPage), findsOneWidget);
+    });
   });
 }

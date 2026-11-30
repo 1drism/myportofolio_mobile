@@ -1,8 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/date_form_field.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 const double _pagePadding = 16.0;
 const double _fieldSpacing = 16.0;
@@ -28,13 +33,25 @@ class _EducationFormPageState extends State<EducationFormPage> {
   DateTime? _endedAt;
   String _description = '';
 
-  /// Validates every field, shows the saved entry in a dialog, then clears
-  /// the form for the next entry.
+  bool _isSubmitting = false;
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Validates, makes sure the user is logged in, and POSTs the entry.
+  /// On success the saved entry is shown and the form is cleared.
   Future<void> _save() async {
     final form = _formKey.currentState!;
     if (!form.validate()) return;
     form.save();
 
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+
+    final auth = context.read<AuthState>();
     final education = Education(
       institution: _institution,
       facultyOrMajor: _facultyOrMajor,
@@ -43,12 +60,52 @@ class _EducationFormPageState extends State<EducationFormPage> {
       endedAt: _endedAt,
       description: _description,
     );
-    await showDialog<void>(
-      context: context,
-      builder: (context) => _EducationSummaryDialog(education),
-    );
-    _formKey.currentState?.reset();
-    _startedAt = null;
+
+    setState(() {
+      _isSubmitting = true;
+    });
+    var sessionExpired = false;
+    try {
+      final created = await context.read<ApiClient>().createEducation(
+        education,
+        token: auth.token!,
+      );
+      if (!mounted) return;
+      final viewList = await showDialog<bool>(
+        context: context,
+        builder: (context) => _EducationSummaryDialog(created),
+      );
+      if (!mounted) return;
+      if (viewList ?? false) {
+        await Navigator.pushReplacement(
+          context,
+          MaterialPageRoute<void>(builder: (_) => const EducationListScreen()),
+        );
+        return;
+      }
+      _formKey.currentState?.reset();
+      _startedAt = null;
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        sessionExpired = true;
+      } else if (mounted) {
+        _showSnackBar('Failed to save education (${e.statusCode}).');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+
+    if (!sessionExpired) return;
+    await auth.logout();
+    if (!mounted) return;
+    _showSnackBar('Your session has expired. Please log in again.');
+    if (await ensureLoggedIn(context) && mounted) {
+      await _save();
+    }
   }
 
   Widget _textField({
@@ -131,7 +188,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                       onSaved: (value) => _description = value!.trim(),
                     ),
                     ElevatedButton.icon(
-                      onPressed: _save,
+                      onPressed: _isSubmitting ? null : _save,
                       icon: const Icon(Icons.save_outlined),
                       label: const Text('Save'),
                     ),
@@ -146,7 +203,8 @@ class _EducationFormPageState extends State<EducationFormPage> {
   }
 }
 
-/// Dialog listing every value of a saved [Education].
+/// Dialog listing every value of a saved [Education]; pops `true` when the
+/// user wants to see the updated list.
 class _EducationSummaryDialog extends StatelessWidget {
   final Education education;
 
@@ -194,7 +252,11 @@ class _EducationSummaryDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('View Education'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
           child: const Text('OK'),
         ),
       ],

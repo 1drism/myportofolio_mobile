@@ -49,6 +49,7 @@ class MyHomePage extends StatelessWidget {
       Icons.history_edu,
       AppColors.cyan,
       page: (_) => const EducationFormPage(),
+      requiresLogin: true,
     ),
     ItemHomepage("Contact Me", Icons.mail, AppColors.orange),
     ItemHomepage("Logout", Icons.logout, AppColors.danger, action: _logout),
