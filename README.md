@@ -1,3 +1,5 @@
+[![CI](https://github.com/1drism/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/1drism/myportofolio_mobile/actions/workflows/main.yaml)
+
 Nama : Muhamad Idris Kamal
 
 NPM : 2506637073
