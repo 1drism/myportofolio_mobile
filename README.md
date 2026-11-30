@@ -1,3 +1,5 @@
+[![CI](https://github.com/1drism/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/1drism/myportofolio_mobile/actions/workflows/main.yaml)
+
 Nama : Muhamad Idris Kamal
 
 NPM : 2506637073
@@ -10,19 +12,33 @@ Mobile version of my personal portfolio website ([myportofolio](https://github.c
 
 ## How to Run
 
-1. Install the [Flutter SDK](https://docs.flutter.dev/get-started/install) and check it with `flutter doctor`.
+1. Install [Flutter](https://docs.flutter.dev/get-started/install) (3.47 or newer because of `material_ui`) and check it with `flutter doctor`.
 2. Clone the repo and get the packages:
    ```bash
    git clone https://github.com/1drism/myportofolio_mobile.git
    cd myportofolio_mobile
    flutter pub get
    ```
-3. Run the app in Chrome or on an Android emulator:
+3. Generate the model code. The `*.g.dart` files aren't in git, so run this first (and again after changing a model):
    ```bash
-   flutter run -d chrome
+   dart run build_runner build --delete-conflicting-outputs
    ```
-4. Check code quality and run the tests:
+4. The app gets its data from my Django API ([myportofolio](https://github.com/1drism/myportofolio)), deployed at https://muhamad-idris51-myportofolio.pws.cs.ui.ac.id. You can also run it locally with `python manage.py runserver`. Anyone can see the lists, but adding something needs a superuser login.
+5. Run the app. `API_BASE_URL` picks which backend it talks to:
    ```bash
+   # Android emulator + local Django (default is http://10.0.2.2:8000)
+   flutter run
+
+   # Chrome + local Django
+   flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+
+   # Android + the deployed API
+   flutter run --dart-define=API_BASE_URL=https://muhamad-idris51-myportofolio.pws.cs.ui.ac.id
+   ```
+   Chrome only works with local Django, the deployed one doesn't allow CORS for Flutter Web. If you just want the APK, GitHub Actions builds it on every PR (`app-release-apk` in the Actions tab).
+6. Check the code and run the tests:
+   ```bash
+   dart format --output=none --set-exit-if-changed .
    flutter analyze
    flutter test
    ```
@@ -65,3 +81,23 @@ This week i added an Add Education form. The fields follow the `Education` model
 
 - I used Claude in VS Code this time. It gave me the git message for commiting so it stays profesional and it helped me finding bugs.
 - I wrote most of the code while being asisted like if theres a bug in my progress (the `Education` model, the form, the date field, the drawer and card changes and the tests). I picked Education as the section, asked for the form to reset after OK like the Project form.
+
+### Assignment 9
+
+This week i connected my Education section to my Django API. The list and detail load from `GET /api/v1/education/` without logging in, and Add Education now sends a `POST` with my token, so it actually gets saved in Django.
+
+1. If every widget made its own `Map`, i would have to type keys like `faculty_or_major` by hand everywhere, and one typo just gets a 400 back from DRF. With `fieldRename: FieldRename.snake` the model turns `facultyOrMajor` into `faculty_or_major` for me, and `includeToJson: false` on `id` (and `star_count` etc.) makes sure i never send stuff Django makes itself. The bug in my section was the dates. json_serializable sends a `DateTime` as `2025-08-15T00:00:00.000`, but DRF's `DateField` only takes `2025-08-15` and returns 400 "Date has wrong format". Since everything goes through `Education.toJson()`, i only had to fix it in one place with a custom `toJson` that sends just the date (and `null` for `ended_at` when it's still ongoing), and there's a test for it.
+
+2. `build()` runs again every time something rebuilds, like `setState` or the keyboard opening. If i put `getEducation()` there, every rebuild would send a new request and the list would keep jumping back to the spinner. In `initState()` it only runs once when the screen opens, and i only make a new one when i pull to refresh or press Retry. If `ApiClient` returned `null` on an error, my list couldn't tell a 500 apart from an empty list, so it would say "No education found." when the server is actually broken. Throwing `ApiException` shows the error screen with Retry instead, and in the form i can check the `statusCode`, 401 means log in again and anything else shows a SnackBar.
+
+3. Session login puts a `sessionid` cookie in the browser and the browser sends it by itself, that's why POST forms also need a CSRF token. Token auth fits the app better, it gets a token once from `/api/v1/auth/token/` and then adds `Authorization: Token <key>` itself, no cookies or CSRF. Logout deletes the token on the server so it can't be used anymore. I kept SessionAuthentication on because my Django website and admin still log in with sessions. Token is first in the list so a missing or wrong token gives 401 instead of 403, which is what my app checks to know it has to log in again.
+
+4. `build` uses very_good_workflows to check my code. It runs my `build_runner` setup, then `dart format`, `flutter analyze` and `very_good test` with coverage (min 0 for now, `*.g.dart` excluded), and if anything fails the PR turns red. `build_apk` only starts after `build` passes (`needs: build`). It builds the release APK with my PWS URL from the `API_BASE_URL` repository variable and uploads it as `app-release-apk` so you can download it from the Actions page. The `*.g.dart` files are generated from my models, so committing them would just add big diffs and they could get out of date with the model. CI runs build_runner in both jobs anyway, so they always match the current code.
+
+### AI Usage Disclosure
+
+- Claude (web): explained the assignment to me and helped me to remember the syntax thats needed, and also helped me write the unit test. but i still write the code my self.
+
+**Limitations and manual fixes**
+- The dates would have been sent as full timestamps, which DRF rejects. It's fixed with a custom `toJson` and a unit test (see answer 1).
+- Making Add Education require login broke my Assignment 8 form tests. They were updated to log in first instead of being deleted, and new tests check the login prompt, the 401 case and the error SnackBar.

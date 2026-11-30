@@ -4,6 +4,7 @@ import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/screens/project_detail_screen.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:myportofolio_mobile/widgets/state_views.dart';
 import 'package:provider/provider.dart';
 
 const double _pagePadding = 16.0;
@@ -61,21 +62,18 @@ class _ProjectListScreenState extends State<ProjectListScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _ErrorView(error: snapshot.error, onRetry: _reload);
+            return ErrorStateView(
+              title: 'Failed to load projects',
+              error: snapshot.error,
+              onRetry: _reload,
+            );
           }
           final projects = snapshot.data ?? const <Project>[];
           if (projects.isEmpty) {
-            return RefreshIndicator(
+            return EmptyStateView(
+              icon: Icons.folder_outlined,
+              message: 'No projects found.',
               onRefresh: _reload,
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: SizedBox(
-                    height: constraints.maxHeight,
-                    child: const _EmptyView(),
-                  ),
-                ),
-              ),
             );
           }
           return RefreshIndicator(
@@ -152,75 +150,6 @@ class _ProjectTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.error, required this.onRetry});
-
-  final Object? error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(_pagePadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.error_outline,
-              size: 48,
-              color: AppColors.dangerLight,
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Failed to load projects',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '$error',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyView extends StatelessWidget {
-  const _EmptyView();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.folder_outlined, size: 48, color: AppColors.textMuted),
-          SizedBox(height: 16),
-          Text(
-            'No projects found.',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'Pull down to refresh.',
-            style: TextStyle(fontSize: 14, color: AppColors.textMuted),
-          ),
-        ],
       ),
     );
   }

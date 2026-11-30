@@ -71,4 +71,70 @@ void main() {
       expect(Education.formatDate(DateTime(2025, 5, 31)), '31 May 2025');
     });
   });
+
+  group('json', () {
+    final json = <String, dynamic>{
+      'id': '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
+      'institution': 'Universitas Indonesia',
+      'faculty_or_major': 'Computer Science',
+      'degree': 'Bachelor',
+      'started_at': '2025-08-18',
+      'ended_at': null,
+      'description': 'Fasilkom',
+      'is_ongoing': true,
+      'star_count': 2,
+      'is_starred': false,
+      'starred_by_names': 'a, b',
+    };
+
+    test('fromJson reads snake_case keys and dates', () {
+      final education = Education.fromJson(json);
+
+      expect(education.id, json['id']);
+      expect(education.facultyOrMajor, 'Computer Science');
+      expect(education.startedAt, DateTime(2025, 8, 18));
+      expect(education.endedAt, isNull);
+      expect(education.isOngoing, isTrue);
+      expect(education.starCount, 2);
+    });
+
+    test('toJson sends date-only strings and omits read-only fields', () {
+      final out = Education(
+        institution: 'SMA',
+        facultyOrMajor: 'Science',
+        degree: 'High School',
+        startedAt: DateTime(2022, 7, 1),
+        endedAt: DateTime(2025, 5, 31),
+        id: 'server-id',
+      ).toJson();
+
+      expect(out['faculty_or_major'], 'Science');
+      expect(out['started_at'], '2022-07-01');
+      expect(out['ended_at'], '2025-05-31');
+      for (final key in [
+        'id',
+        'is_ongoing',
+        'star_count',
+        'is_starred',
+        'starred_by_names',
+      ]) {
+        expect(out.containsKey(key), isFalse, reason: key);
+      }
+    });
+
+    test('toJson sends null for an ongoing entry', () {
+      final out = Education.fromJson(json).toJson();
+
+      expect(out.containsKey('ended_at'), isTrue);
+      expect(out['ended_at'], isNull);
+    });
+
+    test('missing description becomes an empty string', () {
+      final missing = Map<String, dynamic>.of(json)..remove('description');
+      final nulled = Map<String, dynamic>.of(json)..['description'] = null;
+
+      expect(Education.fromJson(missing).description, '');
+      expect(Education.fromJson(nulled).description, '');
+    });
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/app_colors.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
@@ -13,6 +14,7 @@ enum DrawerDestination {
   home('Home', Icons.home_outlined),
   viewProjects('View Projects', Icons.folder_outlined),
   addProject('Add Project', Icons.add_circle_outline),
+  viewEducation('View Education', Icons.school_outlined),
   addEducation('Add Education', Icons.history_edu_outlined);
 
   const DrawerDestination(this.label, this.icon);
@@ -20,11 +22,15 @@ enum DrawerDestination {
   final String label;
   final IconData icon;
 
+  /// Forms that write to the API need a logged-in user.
+  bool get requiresLogin => this == addProject || this == addEducation;
+
   /// Page to open; null for Home, which pops back to the root instead.
   Widget? get page => switch (this) {
     home => null,
     viewProjects => const ProjectListScreen(),
     addProject => const ProjectFormPage(),
+    viewEducation => const EducationListScreen(),
     addEducation => const EducationFormPage(),
   };
 }
@@ -37,12 +43,12 @@ class LeftDrawer extends StatelessWidget {
 
   /// Home pops back to the root page; other pages are pushed from Home and
   /// replace each other elsewhere, so Back always leads to Home.
-  /// Add Project asks for login first; login opens on top of the drawer.
+  /// Forms ask for login first; login opens on top of the drawer.
   Future<void> _open(
     BuildContext context,
     DrawerDestination destination,
   ) async {
-    if (destination == DrawerDestination.addProject && destination != current) {
+    if (destination.requiresLogin && destination != current) {
       if (!await ensureLoggedIn(context)) return;
       if (!context.mounted) return;
     }
