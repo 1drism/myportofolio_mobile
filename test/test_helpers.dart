@@ -20,7 +20,21 @@ const sampleProjectJson = <String, dynamic>{
   'project_image_url': '',
 };
 
-/// Stand-in for the Django API: token login/logout, project list and create.
+const sampleEducationJson = <String, dynamic>{
+  'id': '9b2f8c1e-0d4a-4c47-9a63-1f2e3d4c5b6a',
+  'institution': 'Universitas Indonesia',
+  'faculty_or_major': 'Computer Science',
+  'degree': 'Bachelor',
+  'started_at': '2025-08-18',
+  'ended_at': null,
+  'description': 'Fasilkom UI.',
+  'is_ongoing': true,
+  'star_count': 0,
+  'is_starred': false,
+  'starred_by_names': '',
+};
+
+/// Stand-in for the Django API: token login/logout, list and create.
 Future<http.Response> fakeBackend(http.Request request) async {
   switch (request.url.path) {
     case '/api/v1/auth/token/':
@@ -30,6 +44,14 @@ Future<http.Response> fakeBackend(http.Request request) async {
     case '/api/v1/projects/' when request.method == 'POST':
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       return http.Response(jsonEncode({...body, 'id': 'new-id'}), 201);
+    case '/api/v1/education/' when request.method == 'POST':
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode({...sampleEducationJson, ...body, 'id': 'new-id'}),
+        201,
+      );
+    case '/api/v1/education/':
+      return http.Response(jsonEncode([sampleEducationJson]), 200);
     default:
       return http.Response(jsonEncode([sampleProjectJson]), 200);
   }
