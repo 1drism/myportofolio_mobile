@@ -373,6 +373,57 @@ void main() {
       );
     });
 
+    testWidgets('an unreachable server shows a SnackBar', (tester) async {
+      await _pumpApp(
+        tester,
+        handler: (request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/v1/education/') {
+            throw http.ClientException('Connection refused');
+          }
+          return fakeBackend(request);
+        },
+      );
+      await _openFromCard(tester);
+      await fillValidForm(tester);
+      await _save(tester);
+
+      expect(find.textContaining('Could not reach the server'), findsOneWidget);
+      expect(find.byType(EducationFormPage), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('login shows a SnackBar when the server is unreachable', (
+      tester,
+    ) async {
+      await _pumpApp(
+        tester,
+        loggedIn: false,
+        handler: (request) async {
+          if (request.url.path == '/api/v1/auth/token/') {
+            throw http.ClientException('Connection refused');
+          }
+          return fakeBackend(request);
+        },
+      );
+      await _openFromCard(tester);
+      await tester.enterText(find.byType(TextFormField).at(0), 'user');
+      await tester.enterText(find.byType(TextFormField).at(1), 'pass');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Could not reach the server'), findsOneWidget);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<ElevatedButton>(
+              find.widgetWithText(ElevatedButton, 'Login'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    });
+
     testWidgets('other API errors show a SnackBar', (tester) async {
       await _pumpApp(
         tester,

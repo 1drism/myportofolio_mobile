@@ -93,6 +93,12 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
       } else if (mounted) {
         _showSnackBar('Failed to add project (${e.statusCode}).');
       }
+    } on Exception {
+      if (mounted) {
+        _showSnackBar(
+          'Could not reach the server. Check your connection and try again.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {

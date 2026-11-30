@@ -91,6 +91,12 @@ class _EducationFormPageState extends State<EducationFormPage> {
       } else if (mounted) {
         _showSnackBar('Failed to save education (${e.statusCode}).');
       }
+    } on Exception {
+      if (mounted) {
+        _showSnackBar(
+          'Could not reach the server. Check your connection and try again.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
